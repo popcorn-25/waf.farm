@@ -557,6 +557,9 @@ install_or_update() {
   install -d -m 0750 -o caddy -g caddy "$root/caddy/data" "$root/caddy/config"
   install -m 0755 "$package/bin/waf-farm" "$root/bin/waf-farm"
   install -m 0755 "$package/bin/waf-farm-agent" "$root/bin/waf-farm-agent"
+  if [ -f "$package/bin/apppanel-mcp" ]; then
+    install -m 0755 "$package/bin/apppanel-mcp" "$root/bin/apppanel-mcp"
+  fi
   for helper in $release_helpers; do
     install -m 0755 "$package/libexec/$helper" "$root/libexec/$helper"
   done
