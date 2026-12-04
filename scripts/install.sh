@@ -129,6 +129,12 @@ valid_version() {
   printf '%s\n' "$1" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+([-.][A-Za-z0-9.]+)?$'
 }
 
+# Compare dotted versions without dpkg. GNU sort -V is available on the
+# supported Debian/Ubuntu hosts.
+version_at_least() {
+  [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | head -n 1)" = "$2" ]
+}
+
 valid_ipv4() (
   value=$1
   case "$value" in
@@ -480,8 +486,18 @@ install_or_update() {
     release_url="https://github.com/$repository/releases/download/$release_tag"
   fi
   if [ "$mode" = "update" ] && [ -f "$root/VERSION" ] && [ "$(cat "$root/VERSION")" = "$version" ]; then
-    success "waf.farm 已是最新版本: $version"
-    return
+    up_to_date=1
+    [ -x "$root/bin/waf-farm" ] || up_to_date=0
+    [ -x "$root/bin/waf-farm-agent" ] || up_to_date=0
+    # 1.2.30 shipped the first MCP client; older versions never had it.
+    if version_at_least "$version" "1.2.30"; then
+      [ -x "$root/bin/waf-farm-mcp" ] || up_to_date=0
+    fi
+    if [ "$up_to_date" -eq 1 ]; then
+      success "waf.farm 已是最新版本: $version"
+      return
+    fi
+    info "检测到缺失组件，重新安装 $version"
   fi
 
   name="waf-farm_${version}_linux_${arch}"
@@ -502,6 +518,7 @@ install_or_update() {
   for path in \
     bin/waf-farm \
     bin/waf-farm-agent \
+    bin/waf-farm-mcp \
     libexec/waf-farm-php \
     libexec/waf-farm-runtime \
     libexec/waf-farm-database \
@@ -557,9 +574,9 @@ install_or_update() {
   install -d -m 0750 -o caddy -g caddy "$root/caddy/data" "$root/caddy/config"
   install -m 0755 "$package/bin/waf-farm" "$root/bin/waf-farm"
   install -m 0755 "$package/bin/waf-farm-agent" "$root/bin/waf-farm-agent"
-  if [ -f "$package/bin/apppanel-mcp" ]; then
-    install -m 0755 "$package/bin/apppanel-mcp" "$root/bin/apppanel-mcp"
-  fi
+  install -m 0755 "$package/bin/waf-farm-mcp" "$root/bin/waf-farm-mcp"
+  # 1.2.30 named the MCP client apppanel-mcp; remove the stale binary.
+  rm -f "$root/bin/apppanel-mcp"
   for helper in $release_helpers; do
     install -m 0755 "$package/libexec/$helper" "$root/libexec/$helper"
   done
