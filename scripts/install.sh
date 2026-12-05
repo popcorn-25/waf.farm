@@ -575,8 +575,6 @@ install_or_update() {
   install -m 0755 "$package/bin/waf-farm" "$root/bin/waf-farm"
   install -m 0755 "$package/bin/waf-farm-agent" "$root/bin/waf-farm-agent"
   install -m 0755 "$package/bin/waf-farm-mcp" "$root/bin/waf-farm-mcp"
-  # 1.2.30 named the MCP client apppanel-mcp; remove the stale binary.
-  rm -f "$root/bin/apppanel-mcp"
   for helper in $release_helpers; do
     install -m 0755 "$package/libexec/$helper" "$root/libexec/$helper"
   done
