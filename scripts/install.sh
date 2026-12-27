@@ -129,12 +129,6 @@ valid_version() {
   printf '%s\n' "$1" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+([-.][A-Za-z0-9.]+)?$'
 }
 
-# Compare dotted versions without dpkg. GNU sort -V is available on the
-# supported Debian/Ubuntu hosts.
-version_at_least() {
-  [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | head -n 1)" = "$2" ]
-}
-
 valid_ipv4() (
   value=$1
   case "$value" in
@@ -489,10 +483,6 @@ install_or_update() {
     up_to_date=1
     [ -x "$root/bin/waf-farm" ] || up_to_date=0
     [ -x "$root/bin/waf-farm-agent" ] || up_to_date=0
-    # 1.2.30 shipped the first MCP client; older versions never had it.
-    if version_at_least "$version" "1.2.30"; then
-      [ -x "$root/bin/waf-farm-mcp" ] || up_to_date=0
-    fi
     if [ "$up_to_date" -eq 1 ]; then
       success "waf.farm 已是最新版本: $version"
       return
@@ -518,7 +508,6 @@ install_or_update() {
   for path in \
     bin/waf-farm \
     bin/waf-farm-agent \
-    bin/waf-farm-mcp \
     libexec/waf-farm-php \
     libexec/waf-farm-runtime \
     libexec/waf-farm-database \
@@ -574,7 +563,6 @@ install_or_update() {
   install -d -m 0750 -o caddy -g caddy "$root/caddy/data" "$root/caddy/config"
   install -m 0755 "$package/bin/waf-farm" "$root/bin/waf-farm"
   install -m 0755 "$package/bin/waf-farm-agent" "$root/bin/waf-farm-agent"
-  install -m 0755 "$package/bin/waf-farm-mcp" "$root/bin/waf-farm-mcp"
   for helper in $release_helpers; do
     install -m 0755 "$package/libexec/$helper" "$root/libexec/$helper"
   done
@@ -619,6 +607,8 @@ install_or_update() {
   if systemctl cat docker.service >/dev/null 2>&1; then
     systemctl restart waf-farm-docker-bridge-guard.service || echo "警告: Docker 网桥与数据库监听守护未成功，详见 journalctl -u waf-farm-docker-bridge-guard" >&2
   fi
+  # Retire the separate MCP executable after the new services are healthy.
+  rm -f "$root/bin/waf-farm-mcp"
   install -m 0644 "$package/VERSION" "$root/VERSION"
   chown root:root "$root/VERSION"
   chmod 0644 "$root/VERSION"
